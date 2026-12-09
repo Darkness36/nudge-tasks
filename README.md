@@ -48,6 +48,28 @@ Windows SmartScreen may warn because the installer isn't code-signed: **More inf
 
 On first launch on Android, allow notifications. Sign in with the same email and password on both devices.
 
+## Suggested tasks from Outlook and Teams (optional)
+
+`supabase/functions/nudge-inbox` is a small endpoint that a scheduled scan can post
+suggested tasks to. They appear in a **Suggested** view where you add or dismiss each one;
+nothing lands in your real lists without your OK, and a dismissed suggestion never comes back.
+The endpoint can only add suggestions. It can't read, change or delete your tasks.
+
+1. **Edge Functions → Deploy a new function → Via Editor**, name it `nudge-inbox`, paste
+   `supabase/functions/nudge-inbox/index.ts`, deploy.
+2. Open the function's settings and turn **off** "Verify JWT with legacy secret" /
+   "Enforce JWT verification" (the function checks its own token).
+3. **Edge Functions → Secrets**: add `NUDGE_INBOX_TOKEN` (a long random string) and
+   `NUDGE_USER_ID` (your id from **Authentication → Users**).
+
+Test it:
+
+```bash
+curl -X POST https://<project>.supabase.co/functions/v1/nudge-inbox \
+  -H "x-nudge-token: <NUDGE_INBOX_TOKEN>" -H "content-type: application/json" \
+  -d '{"tasks":[{"title":"Test suggestion","sourceId":"test-1","source":"outlook"}]}'
+```
+
 ## How it's built
 
 - Flutter 3.32 (one codebase for Windows and Android)

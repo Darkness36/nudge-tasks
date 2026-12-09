@@ -33,6 +33,9 @@ class Task {
     this.doneCount = 0,
     this.updatedAt = 0,
     this.deleted = false,
+    this.suggested = false,
+    this.source,
+    this.link,
   })  : subs = subs ?? <Sub>[],
         created = created ?? DateTime.now().millisecondsSinceEpoch;
 
@@ -61,6 +64,15 @@ class Task {
   int updatedAt;
   bool deleted;
 
+  /// Added by the Outlook/Teams scan; waits in Suggested until accepted.
+  bool suggested;
+
+  /// 'outlook' or 'teams' for scanned suggestions.
+  String? source;
+
+  /// https link back to the original email or chat.
+  String? link;
+
   Map<String, dynamic> toData() => {
         'title': title,
         'list': listId,
@@ -77,6 +89,9 @@ class Task {
         'myDay': myDay,
         'lastDone': lastDone,
         'doneCount': doneCount,
+        'suggested': suggested,
+        'source': source,
+        'link': link,
       };
 
   Map<String, dynamic> toRow() => {
@@ -112,6 +127,9 @@ class Task {
       doneCount: _int(d['doneCount']) ?? 0,
       updatedAt: _int(r['updated_at']) ?? 0,
       deleted: r['deleted'] == true,
+      suggested: d['suggested'] == true,
+      source: _str(d['source']),
+      link: _str(d['link']),
     );
   }
 

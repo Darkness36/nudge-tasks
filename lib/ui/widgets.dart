@@ -14,6 +14,8 @@ class TaskTile extends StatelessWidget {
     required this.onOpen,
     required this.onToggle,
     required this.onStar,
+    this.onAccept,
+    this.onDismiss,
   });
 
   final Task task;
@@ -23,6 +25,8 @@ class TaskTile extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onToggle;
   final VoidCallback onStar;
+  final VoidCallback? onAccept;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +49,12 @@ class TaskTile extends StatelessWidget {
         );
 
     final parts = <Widget>[];
-    if (showList) parts.add(meta(Icons.list, store.listName(t.listId)));
+    final src = t.source;
+    if (t.suggested && src != null) {
+      parts.add(meta(src == 'teams' ? Icons.forum_outlined : Icons.mail_outline,
+          src == 'teams' ? 'From Teams' : 'From Outlook'));
+    }
+    if (showList && !t.suggested) parts.add(meta(Icons.list, store.listName(t.listId)));
     final due = t.due;
     if (due != null) {
       final c = !t.done && due.compareTo(td) < 0
@@ -116,12 +125,24 @@ class TaskTile extends StatelessWidget {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Important',
-                onPressed: onStar,
-                icon: Icon(t.star ? Icons.star : Icons.star_border,
-                    color: t.star ? const Color(0xFFC88A12) : mute),
-              ),
+              if (t.suggested && onAccept != null && onDismiss != null) ...[
+                IconButton(
+                  tooltip: 'Dismiss',
+                  onPressed: onDismiss,
+                  icon: Icon(Icons.close, color: mute),
+                ),
+                IconButton(
+                  tooltip: 'Add to my tasks',
+                  onPressed: onAccept,
+                  icon: Icon(Icons.add_task, color: cs.primary),
+                ),
+              ] else
+                IconButton(
+                  tooltip: 'Important',
+                  onPressed: onStar,
+                  icon: Icon(t.star ? Icons.star : Icons.star_border,
+                      color: t.star ? const Color(0xFFC88A12) : mute),
+                ),
             ],
           ),
         ),

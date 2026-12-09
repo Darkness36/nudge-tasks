@@ -89,7 +89,11 @@ class Notifier {
     final now = DateTime.now().millisecondsSinceEpoch;
     final upcoming = _last
         .where((t) =>
-            !t.done && !t.deleted && t.remindAt != null && t.remindAt! > now + 5000)
+            !t.done &&
+            !t.deleted &&
+            !t.suggested &&
+            t.remindAt != null &&
+            t.remindAt! > now + 5000)
         .toList()
       ..sort((a, b) => a.remindAt!.compareTo(b.remindAt!));
     final want = <String, Task>{

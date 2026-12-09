@@ -16,7 +16,10 @@ const _smart = [
   ('inbox', 'Tasks', Icons.home_outlined),
 ];
 
+const _suggestedView = ('suggested', 'Suggested', Icons.auto_awesome_outlined);
+
 const _empty = {
+  'suggested': ['Nothing suggested', 'Tasks spotted in your Outlook email and Teams chats show up here for you to add or dismiss.'],
   'myday': ['A fresh day', 'Add what you want to get done today. Tasks due today or overdue land here on their own.'],
   'important': ['Nothing flagged', 'Tap the star on any task, or end a quick add with " !"'],
   'planned': ['Nothing scheduled', 'Tasks with a due date or reminder show up here, grouped by when.'],
@@ -136,6 +139,7 @@ class _HomeShellState extends State<HomeShell> {
 
   String _viewName() {
     if (view == 'search') return 'Search';
+    if (view == 'suggested') return 'Suggested';
     for (final s in _smart) {
       if (s.$1 == view) return s.$2;
     }
@@ -258,6 +262,9 @@ class _HomeShellState extends State<HomeShell> {
         Expanded(
           child: ListView(children: [
             for (final s in _smart) item(s.$1, s.$2, Icon(s.$3)),
+            if (view == 'suggested' || store.activeCount('suggested') > 0)
+              item(_suggestedView.$1, _suggestedView.$2,
+                  Icon(_suggestedView.$3, color: cs.primary)),
             if (store.lists.isNotEmpty)
               const Divider(indent: 16, endIndent: 16),
             for (final l in store.lists)
@@ -325,6 +332,22 @@ class _HomeShellState extends State<HomeShell> {
           final c = t.copy();
           c.star = !c.star;
           store.saveTask(c);
+        },
+        onAccept: () {
+          store.accept(t.id);
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Added to your tasks')));
+        },
+        onDismiss: () {
+          final before = t.copy();
+          store.deleteTask(t.id);
+          final m = ScaffoldMessenger.of(context);
+          m.hideCurrentSnackBar();
+          m.showSnackBar(SnackBar(
+            content: const Text('Suggestion dismissed'),
+            action: SnackBarAction(
+                label: 'Undo', onPressed: () => store.restore(before)),
+          ));
         },
       );
 
@@ -507,9 +530,9 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
       QuickAdd(onAdd: (p) {
-        final target = view == 'search' ? 'inbox' : view;
-        store.addTask(p, target);
-        if (view == 'search') _setView('inbox');
+        final odd = view == 'search' || view == 'suggested';
+        store.addTask(p, odd ? 'inbox' : view);
+        if (odd) _setView('inbox');
       }),
     ]);
   }

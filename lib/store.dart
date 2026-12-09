@@ -262,6 +262,14 @@ class Store extends ChangeNotifier {
     return c.done ? 'Task completed' : null;
   }
 
+  void accept(String id) {
+    final t = task(id);
+    if (t == null) return;
+    final c = t.copy();
+    c.suggested = false;
+    saveTask(c);
+  }
+
   void restore(Task before) {
     final c = before.copy();
     c.deleted = false;
@@ -308,6 +316,8 @@ class Store extends ChangeNotifier {
   // ---------- views ----------
 
   bool _inView(Task t, String view, String query, String td) {
+    if (view == 'suggested') return t.suggested && !t.done;
+    if (t.suggested) return false; // kept out of every other view until accepted
     switch (view) {
       case 'search':
         final q = query.toLowerCase();

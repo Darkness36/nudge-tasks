@@ -182,6 +182,44 @@ class _TaskDetailState extends State<TaskDetail> {
         child: ListView(
           padding: const EdgeInsets.all(12),
           children: [
+            if (t.suggested)
+              _box(context, [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                  child: Row(children: [
+                    Icon(Icons.auto_awesome_outlined, color: cs.primary, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Suggested from ${t.source == 'teams' ? 'Teams' : 'Outlook'}',
+                        style: TextStyle(
+                            color: cs.primary, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ]),
+                ),
+                if (t.link != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+                    child: SelectableText(t.link!,
+                        maxLines: 2,
+                        style: TextStyle(
+                            fontSize: 12, color: cs.onSurfaceVariant)),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    TextButton(
+                        onPressed: () => _delete(t), child: const Text('Dismiss')),
+                    const SizedBox(width: 6),
+                    FilledButton.icon(
+                      onPressed: () => store.accept(t.id),
+                      icon: const Icon(Icons.add_task),
+                      label: const Text('Add to my tasks'),
+                    ),
+                  ]),
+                ),
+              ]),
             _box(context, [
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 IconButton(
