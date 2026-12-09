@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,6 +7,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../notify.dart';
 import '../store.dart';
+import '../updater.dart';
 import 'detail.dart';
 import 'widgets.dart';
 
@@ -58,6 +61,70 @@ class _HomeShellState extends State<HomeShell> {
       Notifier.requestPermissions();
       _onTapped();
     });
+    Future<void>.delayed(const Duration(seconds: 4), Updater.check);
+  }
+
+  Future<void> _checkUpdates() async {
+    final m = ScaffoldMessenger.of(context);
+    if (!Updater.supported) {
+      m.showSnackBar(const SnackBar(
+          content: Text('This is a development build; updates are off.')));
+      return;
+    }
+    m.showSnackBar(const SnackBar(
+        content: Text('Checking for updates…'), duration: Duration(seconds: 2)));
+    final info = await Updater.check();
+    if (!mounted) return;
+    m.hideCurrentSnackBar();
+    if (info == null) {
+      m.showSnackBar(SnackBar(
+          content: Text('You\'re on the latest version ($currentVersion).')));
+    } else {
+      _installUpdate(info);
+    }
+  }
+
+  Future<void> _installUpdate(UpdateInfo info) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Update to ${info.version}?'),
+        content: Text([
+          if (info.notes.isNotEmpty) info.notes,
+          Platform.isWindows
+              ? 'Nudge will close, install the update and reopen.'
+              : 'The new version will download. Open it and tap Install (your tasks are kept).',
+        ].join('\n\n')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Later')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Update')),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    if (Platform.isWindows) {
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Downloading update'),
+          content: ValueListenableBuilder<double?>(
+            valueListenable: Updater.progress,
+            builder: (_, p, __) => LinearProgressIndicator(value: p),
+          ),
+        ),
+      );
+    }
+    final err = await Updater.install(info);
+    if (!mounted) return;
+    if (Platform.isWindows) Navigator.of(context, rootNavigator: true).pop();
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+    }
   }
 
   @override
@@ -294,15 +361,35 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ]),
         ),
+        ValueListenableBuilder<UpdateInfo?>(
+          valueListenable: Updater.available,
+          builder: (context, info, _) => info == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44)),
+                    onPressed: () => _installUpdate(info),
+                    icon: const Icon(Icons.system_update_alt),
+                    label: Text('Update to ${info.version}'),
+                  ),
+                ),
+        ),
         const Divider(height: 1),
         ListTile(
           leading: Icon(online ? Icons.cloud_done_outlined : Icons.cloud_off,
               color: online ? cs.primary : cs.error),
           title: Text(store.status, style: const TextStyle(fontSize: 13)),
-          trailing: IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
+          subtitle: Text('Version $currentVersion',
+              style: const TextStyle(fontSize: 11)),
+          trailing: PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (v) async {
+              if (v == 'update') {
+                _checkUpdates();
+                return;
+              }
               final ok = await confirm(context,
                   title: 'Sign out?',
                   body:
@@ -312,6 +399,10 @@ class _HomeShellState extends State<HomeShell> {
               await Notifier.clearAll();
               await Supabase.instance.client.auth.signOut();
             },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'update', child: Text('Check for updates')),
+              PopupMenuItem(value: 'signout', child: Text('Sign out')),
+            ],
           ),
         ),
       ]),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../store.dart';
+import '../updater.dart';
 
 class TaskDetail extends StatefulWidget {
   const TaskDetail({
@@ -200,11 +201,17 @@ class _TaskDetailState extends State<TaskDetail> {
                 ),
                 if (t.link != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
-                    child: SelectableText(t.link!,
-                        maxLines: 2,
-                        style: TextStyle(
-                            fontSize: 12, color: cs.onSurfaceVariant)),
+                    padding: const EdgeInsets.fromLTRB(6, 0, 14, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => Updater.openLink(t.link!),
+                        icon: const Icon(Icons.open_in_new, size: 18),
+                        label: Text(t.source == 'teams'
+                            ? 'Open in Teams'
+                            : 'Open in Outlook'),
+                      ),
+                    ),
                   ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),

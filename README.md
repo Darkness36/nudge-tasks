@@ -44,6 +44,14 @@ Each successful build publishes a release named **Latest build** with:
 - `Nudge.apk`: Android app. Open the release page on your phone, download it, and allow
   "Install unknown apps" for your browser when Android asks.
 
+After the first install, the app updates itself: it checks for a new build on launch (and from the
+sidebar's **⋮ → Check for updates**). On Windows it downloads and runs the installer silently and
+reopens; on Android it downloads the new APK for you to tap Install.
+
+Android updates only install over the old app when every build is signed with the same key, so add
+two more secrets: `ANDROID_KEYSTORE_BASE64` (the base64 of your release keystore, alias `nudge`) and
+`ANDROID_KEYSTORE_PASSWORD`. Keep a backup of that keystore; a lost key means uninstalling to update.
+
 Windows SmartScreen may warn because the installer isn't code-signed: **More info → Run anyway**.
 
 On first launch on Android, allow notifications. Sign in with the same email and password on both devices.

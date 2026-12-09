@@ -2,10 +2,14 @@
 ; The Start Menu shortcut carries the app's AppUserModelID, which Windows needs
 ; to show reminder notifications for an app that isn't from the Store.
 
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
+
 [Setup]
 AppId={{8C5E2B1A-4D7F-4E2B-9A61-3F2C5D7E9B10}
 AppName=Nudge
-AppVersion=1.0.0
+AppVersion={#MyAppVersion}
 AppPublisher=Darkness36
 DefaultDirName={autopf}\Nudge
 DefaultGroupName=Nudge
@@ -33,3 +37,5 @@ Name: "{userstartup}\Nudge"; Filename: "{app}\Nudge.exe"; Tasks: startup; AppUse
 
 [Run]
 Filename: "{app}\Nudge.exe"; Description: "Open Nudge"; Flags: nowait postinstall skipifsilent
+; In-app updates run the installer silently; reopen Nudge afterwards.
+Filename: "{app}\Nudge.exe"; Flags: nowait; Check: WizardSilent

@@ -48,12 +48,26 @@ jobs:
           flutter create --project-name nudge_tasks --org com.darkness36 --platforms=android .
           rm -f test/widget_test.dart
           python3 tool/patch_platforms.py
+      - name: Set up release signing
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$KSP" ]; then
+            echo "$KS" | base64 -d > android/app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=nudge\nstoreFile=upload-keystore.jks\n' "$KSP" "$KSP" > android/key.properties
+            echo "Release signing key installed"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD not set: APK is debug-signed and cannot update in place"
+          fi
       - name: Build APK
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           flutter build apk --release \
+            --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} \
+            --dart-define=NUDGE_BUILD=${{ github.run_number }} \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
           mkdir -p dist
@@ -86,6 +100,8 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           flutter build windows --release \
+            --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} \
+            --dart-define=NUDGE_BUILD=${{ github.run_number }} \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
       - name: Build installer
@@ -95,7 +111,7 @@ jobs:
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
           }
-          & $iscc windows-installer.iss
+          & $iscc "/DMyAppVersion=1.0.${{ github.run_number }}" windows-installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath dist\Nudge-Windows-portable.zip
       - uses: actions/upload-artifact@v4
@@ -112,6 +128,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
+      - name: Write version.json
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          msg = (os.environ.get("MSG") or "").strip().splitlines()
+          b = int(os.environ["BUILD"])
+          json.dump({"build": b, "version": f"1.0.{b}", "notes": msg[0] if msg else ""}, open("version.json", "w"))
+          PY
+          cat version.json
       - name: Publish "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -119,9 +147,10 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest \
+            version.json \
             out/nudge-android/Nudge.apk \
             out/nudge-windows/Nudge-Setup.exe \
             out/nudge-windows/Nudge-Windows-portable.zip \
             --target "$GITHUB_SHA" \
-            --title "Latest build" \
+            --title "Latest build (1.0.${{ github.run_number }})" \
             --notes "Built from ${GITHUB_SHA::7}. Windows: run Nudge-Setup.exe. Android: download Nudge.apk on your phone and install it."

@@ -45,6 +45,18 @@ if manifest.exists():
             fail("could not find </application>")
         x = x.replace("</application>", receivers + "    </application>", 1)
     x = re.sub(r'android:label="[^"]*"', 'android:label="Nudge"', x, count=1)
+    # url_launcher: let the app open https links (update download, Outlook/Teams links)
+    view_https = (
+        '        <intent>\n'
+        '            <action android:name="android.intent.action.VIEW"/>\n'
+        '            <data android:scheme="https"/>\n'
+        '        </intent>\n'
+    )
+    if 'android:scheme="https"' not in x:
+        if "<queries>" in x:
+            x = x.replace("<queries>", "<queries>\n" + view_https, 1)
+        else:
+            x = x.replace("</manifest>", "    <queries>\n" + view_https + "    </queries>\n</manifest>", 1)
     manifest.write_text(x)
     print("patched AndroidManifest.xml")
 
@@ -59,6 +71,32 @@ if kts.exists():
         s = s.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
         s = re.sub(r"ndkVersion\s*=\s*[^\n]+", 'ndkVersion = "27.0.12077973"', s, count=1)
         s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+    # A fixed release signing key (from android/key.properties, written by CI)
+    # so each new APK installs over the old one.
+    if "keystoreProperties" not in s:
+        if 'signingConfig = signingConfigs.getByName("debug")' not in s:
+            fail("debug signingConfig line not found in build.gradle.kts")
+        if "\nandroid {" not in s:
+            fail("android block not found in build.gradle.kts")
+        s = "import java.util.Properties\nimport java.io.FileInputStream\n\n" + s
+        s = s.replace("\nandroid {", '''
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String?
+            keyPassword = keystoreProperties["keyPassword"] as String?
+            storeFile = (keystoreProperties["storeFile"] as String?)?.let { file(it) }
+            storePassword = keystoreProperties["storePassword"] as String?
+        }
+    }''', 1)
+        s = s.replace('signingConfig = signingConfigs.getByName("debug")',
+                      'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")', 1)
     kts.write_text(s)
     print("patched build.gradle.kts")
 elif groovy.exists():
