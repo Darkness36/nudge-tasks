@@ -36,6 +36,8 @@ class Task {
     this.suggested = false,
     this.source,
     this.link,
+    this.calEventId,
+    this.calSig,
   })  : subs = subs ?? <Sub>[],
         created = created ?? DateTime.now().millisecondsSinceEpoch;
 
@@ -73,6 +75,12 @@ class Task {
   /// https link back to the original email or chat.
   String? link;
 
+  /// Outlook event mirroring this task ('gone' if you deleted it in Outlook).
+  String? calEventId;
+
+  /// What the Outlook event was last written from, to skip unchanged tasks.
+  String? calSig;
+
   Map<String, dynamic> toData() => {
         'title': title,
         'list': listId,
@@ -92,6 +100,8 @@ class Task {
         'suggested': suggested,
         'source': source,
         'link': link,
+        'calEventId': calEventId,
+        'calSig': calSig,
       };
 
   Map<String, dynamic> toRow() => {
@@ -130,6 +140,8 @@ class Task {
       suggested: d['suggested'] == true,
       source: _str(d['source']),
       link: _str(d['link']),
+      calEventId: _str(d['calEventId']),
+      calSig: _str(d['calSig']),
     );
   }
 

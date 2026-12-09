@@ -17,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 // Receives text from Android's Share menu and hands it to Flutter (lib/share_in.dart).
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
+    private var authChannel: MethodChannel? = null
     private var pending: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -32,11 +33,17 @@ class MainActivity : FlutterActivity() {
             }
         }
         channel = ch
+        authChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nudge/auth")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val data = intent.data
+        if (intent.action == Intent.ACTION_VIEW && data != null && data.scheme == "com.darkness36.nudgetasks") {
+            authChannel?.invokeMethod("oauth", data.toString())
+            return
+        }
         val text = extract(intent) ?: return
         val ch = channel
         if (ch != null) ch.invokeMethod("shared", text) else pending = text
@@ -110,6 +117,18 @@ if manifest.exists():
         '                <data android:mimeType="text/plain"/>\n'
         '            </intent-filter>\n'
     )
+    auth_filter = (
+        '            <intent-filter>\n'
+        '                <action android:name="android.intent.action.VIEW"/>\n'
+        '                <category android:name="android.intent.category.DEFAULT"/>\n'
+        '                <category android:name="android.intent.category.BROWSABLE"/>\n'
+        '                <data android:scheme="com.darkness36.nudgetasks" android:host="auth"/>\n'
+        '            </intent-filter>\n'
+    )
+    if "com.darkness36.nudgetasks" not in x:
+        if "</activity>" not in x:
+            fail("could not find </activity>")
+        x = x.replace("</activity>", auth_filter + "        </activity>", 1)
     if "android.intent.action.SEND" not in x:
         if "</activity>" not in x:
             fail("could not find </activity>")
@@ -141,6 +160,8 @@ if kts.exists():
             fail("compileOptions block not found in build.gradle.kts")
         s = s.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
         s = re.sub(r"ndkVersion\s*=\s*[^\n]+", 'ndkVersion = "27.0.12077973"', s, count=1)
+        # flutter_secure_storage needs Android 6.0+
+        s = re.sub(r"minSdk\s*=\s*[^\n]+", "minSdk = 23", s, count=1)
         s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
     # A fixed release signing key (from android/key.properties, written by CI)
     # so each new APK installs over the old one.

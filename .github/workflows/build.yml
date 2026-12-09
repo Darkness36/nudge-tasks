@@ -64,12 +64,16 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          MS_CLIENT_ID: ${{ secrets.MS_CLIENT_ID }}
+          MS_TENANT_ID: ${{ secrets.MS_TENANT_ID }}
         run: |
           flutter build apk --release \
             --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} \
             --dart-define=NUDGE_BUILD=${{ github.run_number }} \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=MS_CLIENT_ID="$MS_CLIENT_ID" \
+            --dart-define=MS_TENANT_ID="$MS_TENANT_ID"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/Nudge.apk
       - uses: actions/upload-artifact@v4
@@ -98,12 +102,16 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          MS_CLIENT_ID: ${{ secrets.MS_CLIENT_ID }}
+          MS_TENANT_ID: ${{ secrets.MS_TENANT_ID }}
         run: |
           flutter build windows --release \
             --build-name=1.0.${{ github.run_number }} --build-number=${{ github.run_number }} \
             --dart-define=NUDGE_BUILD=${{ github.run_number }} \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=MS_CLIENT_ID="$MS_CLIENT_ID" \
+            --dart-define=MS_TENANT_ID="$MS_TENANT_ID"
       - name: Build installer
         shell: pwsh
         run: |

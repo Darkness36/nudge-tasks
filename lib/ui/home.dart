@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../calendar.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../msauth.dart';
 import '../notify.dart';
 import '../store.dart';
 import '../share_in.dart';
@@ -66,6 +68,14 @@ class _HomeShellState extends State<HomeShell> {
       _onShared();
     });
     Future<void>.delayed(const Duration(seconds: 4), Updater.check);
+    CalendarSync.start(store);
+  }
+
+  Future<void> _calendarSettings() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => _CalendarDialog(store: store),
+    );
   }
 
   Future<void> _checkUpdates() async {
@@ -135,6 +145,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     Notifier.tapped.removeListener(_onTapped);
     ShareIn.text.removeListener(_onShared);
+    CalendarSync.stop();
     store.removeListener(_retryOpen);
     store.dispose();
     _search.dispose();
@@ -412,6 +423,10 @@ class _HomeShellState extends State<HomeShell> {
                 _checkUpdates();
                 return;
               }
+              if (v == 'calendar') {
+                _calendarSettings();
+                return;
+              }
               final ok = await confirm(context,
                   title: 'Sign out?',
                   body:
@@ -422,6 +437,7 @@ class _HomeShellState extends State<HomeShell> {
               await Supabase.instance.client.auth.signOut();
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'calendar', child: Text('Outlook calendar')),
               PopupMenuItem(value: 'update', child: Text('Check for updates')),
               PopupMenuItem(value: 'signout', child: Text('Sign out')),
             ],
@@ -476,6 +492,72 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  /// Today's Outlook meetings at the top of My Day.
+  Widget _schedule() {
+    return ValueListenableBuilder<List<Meeting>>(
+      valueListenable: CalendarSync.today,
+      builder: (context, meetings, _) {
+        if (meetings.isEmpty) return const SizedBox.shrink();
+        final cs = Theme.of(context).colorScheme;
+        final now = DateTime.now();
+        String time(DateTime d) => fmtTime(d.millisecondsSinceEpoch);
+        return Card(
+          elevation: 0,
+          margin: const EdgeInsets.only(top: 4, bottom: 8),
+          color: cs.primaryContainer.withAlpha(90),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 2),
+                child: Text('Today\'s schedule · ${meetings.length}',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurfaceVariant)),
+              ),
+              for (final m in meetings)
+                InkWell(
+                  onTap: m.link == null ? null : () => Updater.openLink(m.link!),
+                  child: Opacity(
+                    opacity: !m.allDay && m.end.isBefore(now) ? 0.5 : 1,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        SizedBox(
+                          width: 84,
+                          child: Text(m.allDay ? 'All day' : time(m.start),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600, color: cs.primary)),
+                        ),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(m.subject),
+                                if (!m.allDay || m.location.isNotEmpty)
+                                  Text(
+                                    [
+                                      if (!m.allDay) 'until ${time(m.end)}',
+                                      if (m.location.isNotEmpty) m.location,
+                                    ].join(' · '),
+                                    style: TextStyle(
+                                        fontSize: 12, color: cs.onSurfaceVariant),
+                                  ),
+                              ]),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _emptyMsg(String title, String body) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
@@ -527,6 +609,7 @@ class _HomeShellState extends State<HomeShell> {
         children.addAll(g.map(_tile));
       }
     } else {
+      if (view == 'myday') children.add(_schedule());
       children.addAll(active.map(_tile));
     }
 
@@ -648,5 +731,128 @@ class _HomeShellState extends State<HomeShell> {
         if (odd) _setView('inbox');
       }),
     ]);
+  }
+}
+
+class _CalendarDialog extends StatefulWidget {
+  const _CalendarDialog({required this.store});
+
+  final Store store;
+
+  @override
+  State<_CalendarDialog> createState() => _CalendarDialogState();
+}
+
+class _CalendarDialogState extends State<_CalendarDialog> {
+  bool _busy = false;
+  String? _msg;
+
+  Future<void> _connect() async {
+    setState(() {
+      _busy = true;
+      _msg = null;
+    });
+    final err = await MsAuth.signIn();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _msg = err;
+    });
+    if (err == null) CalendarSync.start(widget.store);
+  }
+
+  Future<void> _syncNow() async {
+    setState(() => _busy = true);
+    await CalendarSync.run();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _disconnect() async {
+    CalendarSync.stop();
+    await MsAuth.signOut();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final email = MsAuth.account.value;
+    final List<Widget> body;
+    if (!MsAuth.configured) {
+      body = const [
+        Text('This build doesn\'t have the Microsoft app registration yet. '
+            'Add MS_CLIENT_ID and MS_TENANT_ID as GitHub secrets and update.'),
+      ];
+    } else if (email == null || MsAuth.needsReconnect.value) {
+      body = [
+        Text(email == null
+            ? 'Connect your i-Nett Microsoft account to see today\'s meetings in My Day '
+                'and put your tasks on your Outlook calendar.'
+            : 'Your Microsoft sign-in expired. Connect again to keep syncing.'),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _busy ? null : _connect,
+          icon: const Icon(Icons.login),
+          label: Text(_busy ? 'Waiting for sign-in…' : 'Sign in with Microsoft'),
+        ),
+      ];
+    } else {
+      body = [
+        Row(children: [
+          Icon(Icons.check_circle, color: cs.primary, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Connected as $email')),
+        ]),
+        const SizedBox(height: 8),
+        ValueListenableBuilder<bool>(
+          valueListenable: CalendarSync.writeTasks,
+          builder: (_, on, __) => SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Put my tasks on my Outlook calendar'),
+            subtitle: const Text(
+                'Turn this on for one device only (your PC). Tasks show as free time, '
+                'so they never block meetings.'),
+            value: on,
+            onChanged: (v) => CalendarSync.setWriteTasks(v),
+          ),
+        ),
+        ValueListenableBuilder<String>(
+          valueListenable: CalendarSync.status,
+          builder: (_, s, __) => s.isEmpty
+              ? const SizedBox.shrink()
+              : Text(s, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+        ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _syncNow,
+            icon: const Icon(Icons.sync),
+            label: const Text('Sync now'),
+          ),
+          TextButton(onPressed: _disconnect, child: const Text('Disconnect')),
+        ]),
+      ];
+    }
+    return AlertDialog(
+      title: const Text('Outlook calendar'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ...body,
+            if (_msg != null) ...[
+              const SizedBox(height: 12),
+              Text(_msg!, style: TextStyle(color: cs.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+      ],
+    );
   }
 }

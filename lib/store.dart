@@ -51,6 +51,9 @@ class Store extends ChangeNotifier {
 
   Iterable<Task> get tasks => _tasks.values.where((t) => !t.deleted);
 
+  /// Every task, deleted ones included (the calendar sync cleans those up).
+  Iterable<Task> get allTasks => _tasks.values;
+
   List<TaskList> get lists =>
       _lists.values.where((l) => !l.deleted).toList()
         ..sort((a, b) => a.created.compareTo(b.created));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'msauth.dart';
 import 'notify.dart';
 import 'share_in.dart';
 import 'ui/auth.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
     debugPrint('notifications unavailable: $e');
   }
   await ShareIn.init();
+  await MsAuth.init();
   runApp(const NudgeApp());
 }
 
