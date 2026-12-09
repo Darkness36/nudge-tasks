@@ -7,6 +7,51 @@ import sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 
+MAIN_ACTIVITY = '''package __PACKAGE__
+
+import android.content.Intent
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+// Receives text from Android's Share menu and hands it to Flutter (lib/share_in.dart).
+class MainActivity : FlutterActivity() {
+    private var channel: MethodChannel? = null
+    private var pending: String? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        pending = extract(intent)
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nudge/share")
+        ch.setMethodCallHandler { call, result ->
+            if (call.method == "takeSharedText") {
+                result.success(pending)
+                pending = null
+            } else {
+                result.notImplemented()
+            }
+        }
+        channel = ch
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val text = extract(intent) ?: return
+        val ch = channel
+        if (ch != null) ch.invokeMethod("shared", text) else pending = text
+    }
+
+    private fun extract(intent: Intent?): String? {
+        if (intent == null || intent.action != Intent.ACTION_SEND) return null
+        if (intent.type?.startsWith("text/") != true) return null
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return null
+        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
+        return if (!subject.isNullOrBlank() && !text.contains(subject)) subject + "\\n" + text else text
+    }
+}
+'''
+
 
 def fail(msg):
     print(f"patch_platforms: {msg}", file=sys.stderr)
@@ -57,8 +102,34 @@ if manifest.exists():
             x = x.replace("<queries>", "<queries>\n" + view_https, 1)
         else:
             x = x.replace("</manifest>", "    <queries>\n" + view_https + "    </queries>\n</manifest>", 1)
+    # Share to Nudge: appear in Android's Share menu for text
+    share_filter = (
+        '            <intent-filter>\n'
+        '                <action android:name="android.intent.action.SEND"/>\n'
+        '                <category android:name="android.intent.category.DEFAULT"/>\n'
+        '                <data android:mimeType="text/plain"/>\n'
+        '            </intent-filter>\n'
+    )
+    if "android.intent.action.SEND" not in x:
+        if "</activity>" not in x:
+            fail("could not find </activity>")
+        x = x.replace("</activity>", share_filter + "        </activity>", 1)
+    # One Nudge window: a share opens the running app instead of a second copy
+    x = re.sub(r'android:launchMode="[^"]*"', 'android:launchMode="singleTask"', x, count=1)
     manifest.write_text(x)
     print("patched AndroidManifest.xml")
+
+# ---------- Android MainActivity (share channel) ----------
+acts = list((root / "android/app/src/main").glob("kotlin/**/MainActivity.kt"))
+if acts:
+    act = acts[0]
+    src = act.read_text()
+    m = re.search(r"^package\s+([\w.]+)", src, re.M)
+    if not m:
+        fail("package line not found in MainActivity.kt")
+    if "nudge/share" not in src:
+        act.write_text(MAIN_ACTIVITY.replace("__PACKAGE__", m.group(1)))
+        print(f"wrote {act.relative_to(root)}")
 
 # ---------- Android Gradle ----------
 kts = root / "android/app/build.gradle.kts"

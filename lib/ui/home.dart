@@ -7,7 +7,9 @@ import '../logic.dart';
 import '../models.dart';
 import '../notify.dart';
 import '../store.dart';
+import '../share_in.dart';
 import '../updater.dart';
+import 'share_sheet.dart';
 import 'detail.dart';
 import 'widgets.dart';
 
@@ -57,9 +59,11 @@ class _HomeShellState extends State<HomeShell> {
     store.start();
     store.addListener(_retryOpen);
     Notifier.tapped.addListener(_onTapped);
+    ShareIn.text.addListener(_onShared);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Notifier.requestPermissions();
       _onTapped();
+      _onShared();
     });
     Future<void>.delayed(const Duration(seconds: 4), Updater.check);
   }
@@ -130,6 +134,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     Notifier.tapped.removeListener(_onTapped);
+    ShareIn.text.removeListener(_onShared);
     store.removeListener(_retryOpen);
     store.dispose();
     _search.dispose();
@@ -144,6 +149,23 @@ class _HomeShellState extends State<HomeShell> {
     } else {
       _open(id);
     }
+  }
+
+  bool _sheetOpen = false;
+
+  void _onShared() {
+    final t = ShareIn.text.value;
+    if (t == null || !mounted || _sheetOpen) return;
+    ShareIn.clear();
+    _sheetOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        _sheetOpen = false;
+        return;
+      }
+      await showShareSheet(context, store, t);
+      _sheetOpen = false;
+    });
   }
 
   void _retryOpen() {

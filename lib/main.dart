@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'notify.dart';
+import 'share_in.dart';
 import 'ui/auth.dart';
 import 'ui/home.dart';
 
@@ -21,6 +22,7 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('notifications unavailable: $e');
   }
+  await ShareIn.init();
   runApp(const NudgeApp());
 }
 

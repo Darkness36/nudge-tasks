@@ -213,18 +213,19 @@ class Store extends ChangeNotifier {
     _queuePush();
   }
 
-  void addTask(Parsed p, String view) {
+  void addTask(Parsed p, String view, {String? listId, String note = ''}) {
     final td = todayStr();
     final title = p.title.length > 300 ? p.title.substring(0, 300) : p.title;
     final t = Task(
       id: newId(),
       title: title,
-      listId: view.startsWith('list:') ? view.substring(5) : 'inbox',
+      listId: listId ?? (view.startsWith('list:') ? view.substring(5) : 'inbox'),
       star: p.star || view == 'important',
       due: p.due ?? (view == 'planned' ? td : null),
       remindAt: p.remindAt,
       repeat: p.repeat,
       myDay: view == 'myday' ? td : null,
+      note: note.length > 5000 ? note.substring(0, 5000) : note,
     );
     final d = t.due;
     if (t.repeat.isNotEmpty && d != null) t.anchor = fromYmd(d).day;
