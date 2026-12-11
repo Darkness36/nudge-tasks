@@ -38,6 +38,7 @@ class Task {
     this.link,
     this.calEventId,
     this.calSig,
+    this.ticket,
   })  : subs = subs ?? <Sub>[],
         created = created ?? DateTime.now().millisecondsSinceEpoch;
 
@@ -81,6 +82,9 @@ class Task {
   /// What the Outlook event was last written from, to skip unchanged tasks.
   String? calSig;
 
+  /// Ticket number when the task came from Annette, the i-Nett ticket co-pilot.
+  String? ticket;
+
   Map<String, dynamic> toData() => {
         'title': title,
         'list': listId,
@@ -102,6 +106,7 @@ class Task {
         'link': link,
         'calEventId': calEventId,
         'calSig': calSig,
+        'ticket': ticket,
       };
 
   Map<String, dynamic> toRow() => {
@@ -142,6 +147,7 @@ class Task {
       link: _str(d['link']),
       calEventId: _str(d['calEventId']),
       calSig: _str(d['calSig']),
+      ticket: _str(d['ticket']),
     );
   }
 

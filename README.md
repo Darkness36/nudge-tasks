@@ -78,6 +78,15 @@ curl -X POST https://<project>.supabase.co/functions/v1/nudge-inbox \
   -d '{"tasks":[{"title":"Test suggestion","sourceId":"test-1","source":"outlook"}]}'
 ```
 
+## Annette (ticket co-pilot) link (optional)
+
+Annette, the i-Nett ticket dashboard, reads and writes this same `items` table through the
+Supabase connector in Claude. Tasks it creates go in a **Tickets** list with `source: "annette"`,
+a `ticket` number and a link back to the ticket; Nudge shows the ticket number on the row and an
+**Open in Annette** button in the details. Mention a ticket number (like `#39693`) in any Nudge
+task and its title, notes and completion show up on that ticket in Annette. No setup is needed on
+this side beyond running this build.
+
 ## How it's built
 
 - Flutter 3.32 (one codebase for Windows and Android)

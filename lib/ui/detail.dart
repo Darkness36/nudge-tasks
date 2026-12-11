@@ -183,6 +183,22 @@ class _TaskDetailState extends State<TaskDetail> {
         child: ListView(
           padding: const EdgeInsets.all(12),
           children: [
+            if (!t.suggested && t.source == 'annette' && t.link != null)
+              _box(context, [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 4, 14, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => Updater.openLink(t.link!),
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: Text(t.ticket != null
+                          ? 'Open ticket #${t.ticket} in Annette'
+                          : 'Open in Annette'),
+                    ),
+                  ),
+                ),
+              ]),
             if (t.suggested)
               _box(context, [
                 Padding(
