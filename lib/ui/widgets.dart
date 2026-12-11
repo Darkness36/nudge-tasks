@@ -54,6 +54,8 @@ class TaskTile extends StatelessWidget {
       parts.add(meta(src == 'teams' ? Icons.forum_outlined : Icons.mail_outline,
           src == 'teams' ? 'From Teams' : 'From Outlook'));
     }
+    final tk = t.ticket;
+    if (tk != null) parts.add(meta(Icons.confirmation_number_outlined, '#$tk'));
     if (showList && !t.suggested) parts.add(meta(Icons.list, store.listName(t.listId)));
     final due = t.due;
     if (due != null) {
